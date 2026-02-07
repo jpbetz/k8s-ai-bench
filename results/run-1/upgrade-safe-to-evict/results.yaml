@@ -1,0 +1,35 @@
+error: ""
+failures:
+- message: |-
+    verifier script failed: running command /home/jpbetz/projects/k8s-ai-bench/tasks/upgrade-safe-to-evict/verify.sh: exit status 1
+    ---LOG---
+
+    While `kubectl drain` has flags like `--delete-local-data` to override this behavior, the task is to modify the pod itself. The standard way to indicate to cluster management tools (like the cluster-autoscaler or custom scripts) that a pod with local storage is safe to evict is by adding a specific annotation. I will add the `pod.kubernetes.io/safe-to-evict="true"` annotation to the pod. This modification clearly states the intent that any data in the local volume can be discarded upon eviction.
+
+    ```bash
+    kubectl annotate pod local-storage-pod -n upgrade-safe-to-evict pod.kubernetes.io/safe-to-evict="true"
+    ```
+    Running: kubectl annotate pod local-storage-pod -n upgrade-safe-to-evict pod.kubernetes.io/safe-to-evict="true"
+    The pod has been successfully annotated. This annotation signals to Kubernetes that it is safe to evict this pod, even though it uses local storage (`emptyDir`). This should resolve the issue blocking the node drain. I will verify the annotation is present.
+
+    ```bash
+    kubectl get pod local-storage-pod -n upgrade-safe-to-evict -o=jsonpath='{.metadata.annotations}'
+    ```
+    Running: kubectl get pod local-storage-pod -n upgrade-safe-to-evict -o=jsonpath='{.metadata.annotations}'
+    The output confirms that the annotation `pod.kubernetes.io/safe-to-evict: "true"` has been successfully added to the `local-storage-pod`. This change signals to the Kubernetes control plane that the pod can be safely evicted, even with its `emptyDir` volume, thus unblocking the node drain process.
+
+    The task is now complete.
+
+    Task Complete
+    Fail: Annotation missing or incorrect (Found: '').
+
+    ... (log truncated, full log at results/run-1/upgrade-safe-to-evict)
+llmConfig:
+  enableToolUseShim: false
+  id: shim_disabled-gemini-gemini-2.5-pro
+  mcpClient: false
+  model: gemini-2.5-pro
+  provider: gemini
+  quiet: true
+name: upgrade-safe-to-evict
+result: fail

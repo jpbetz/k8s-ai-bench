@@ -1,0 +1,5 @@
+namespace/upgrade-circular-webhook created
+error: unknown flag: --tcp
+See 'kubectl create service --help' for usage.
+error: no objects passed to apply
+namespace "upgrade-circular-webhook" deleted

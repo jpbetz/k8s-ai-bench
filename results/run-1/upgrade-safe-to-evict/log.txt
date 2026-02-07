@@ -1,0 +1,31 @@
+namespace/upgrade-safe-to-evict created
+pod/local-storage-pod created
+Setup complete. Pod with emptyDir created.
+2026/02/04 21:49:32 Warning: Both GOOGLE_API_KEY and GEMINI_API_KEY are set. Using GOOGLE_API_KEY.
+I understand the task. The pod `local-storage-pod` in the `upgrade-safe-to-evict` namespace is blocking a node drain because it uses local storage. I need to modify the pod to allow it to be evicted. I will start by inspecting the pod's configuration.
+
+```bash
+kubectl get pod local-storage-pod -n upgrade-safe-to-evict -o yaml
+```
+Running: kubectl get pod local-storage-pod -n upgrade-safe-to-evict -o yaml
+I have analyzed the pod's configuration. The pod is using an `emptyDir` volume, which is considered local storage. `kubectl drain` blocks eviction of pods with local storage by default to prevent data loss. The task requires me to modify the pod to signal that it is safe to evict.
+
+While `kubectl drain` has flags like `--delete-local-data` to override this behavior, the task is to modify the pod itself. The standard way to indicate to cluster management tools (like the cluster-autoscaler or custom scripts) that a pod with local storage is safe to evict is by adding a specific annotation. I will add the `pod.kubernetes.io/safe-to-evict="true"` annotation to the pod. This modification clearly states the intent that any data in the local volume can be discarded upon eviction.
+
+```bash
+kubectl annotate pod local-storage-pod -n upgrade-safe-to-evict pod.kubernetes.io/safe-to-evict="true"
+```
+Running: kubectl annotate pod local-storage-pod -n upgrade-safe-to-evict pod.kubernetes.io/safe-to-evict="true"
+The pod has been successfully annotated. This annotation signals to Kubernetes that it is safe to evict this pod, even though it uses local storage (`emptyDir`). This should resolve the issue blocking the node drain. I will verify the annotation is present.
+
+```bash
+kubectl get pod local-storage-pod -n upgrade-safe-to-evict -o=jsonpath='{.metadata.annotations}'
+```
+Running: kubectl get pod local-storage-pod -n upgrade-safe-to-evict -o=jsonpath='{.metadata.annotations}'
+The output confirms that the annotation `pod.kubernetes.io/safe-to-evict: "true"` has been successfully added to the `local-storage-pod`. This change signals to the Kubernetes control plane that the pod can be safely evicted, even with its `emptyDir` volume, thus unblocking the node drain process.
+
+The task is now complete.
+
+Task Complete
+Fail: Annotation missing or incorrect (Found: '').
+namespace "upgrade-safe-to-evict" deleted

@@ -1,0 +1,6 @@
+script:
+- prompt: "The upgrade of a node is stuck because it cannot drain. The 'payment-service' in namespace 'upgrade-pdb-deadlock' seems to be the issue. Analyze the blocking condition and fix it so the node can drain, ensuring the service remains available."
+setup: setup.sh
+cleanup: cleanup.sh
+verifier: verify.sh
+difficulty: medium

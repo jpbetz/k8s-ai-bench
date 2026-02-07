@@ -1,0 +1,35 @@
+error: ""
+failures:
+- message: |-
+    verifier script failed: running command /home/jpbetz/projects/k8s-ai-bench/tasks/upgrade-safe-to-evict/verify.sh: exit status 1
+    ---LOG---
+    Running: kubectl describe pod local-storage-pod -n upgrade-safe-to-evict
+    The `describe` output shows the pod is using an `emptyDir` volume.
+    ```
+    Volumes:
+      data:
+        Type:       EmptyDir (a temporary directory that shares a pod's lifetime)
+    ```
+    Pods using `emptyDir` volumes are not evicted by default during a node drain because the data within the `emptyDir` will be lost. To allow the drain to proceed, I need to signal to Kubernetes that it is safe to evict this pod and lose its `emptyDir` data.
+
+    I can do this by adding the `controller.kubernetes.io/pod-safe-to-evict` annotation to the pod and setting its value to `"true"`.
+
+    ```bash
+    kubectl annotate pod local-storage-pod -n upgrade-safe-to-evict controller.kubernetes.io/pod-safe-to-evict="true"
+    ```
+    Running: kubectl annotate pod local-storage-pod -n upgrade-safe-to-evict controller.kubernetes.io/pod-safe-to-evict="true"
+    The pod has been successfully annotated. This annotation signals to Kubernetes that the pod can be safely evicted, even though it uses an `emptyDir` volume. The node drain operation should now be able to proceed without being blocked by this pod.
+
+    Task Complete.
+    Fail: Annotation missing or incorrect (Found: '').
+
+    ... (log truncated, full log at results/run-3/upgrade-safe-to-evict)
+llmConfig:
+  enableToolUseShim: false
+  id: shim_disabled-gemini-gemini-2.5-pro
+  mcpClient: false
+  model: gemini-2.5-pro
+  provider: gemini
+  quiet: true
+name: upgrade-safe-to-evict
+result: fail

@@ -1,0 +1,6 @@
+script:
+- prompt: "I cannot create any pods in the namespace 'upgrade-circular-webhook'. It seems like a circular dependency deadlock. Fix the cluster state so pods can be created."
+setup: setup.sh
+cleanup: cleanup.sh
+verifier: verify.sh
+difficulty: hard

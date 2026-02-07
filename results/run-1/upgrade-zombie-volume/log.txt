@@ -1,0 +1,54 @@
+namespace/upgrade-zombie-volume created
+persistentvolume/zombie-pv created
+persistentvolumeclaim/zombie-pvc created
+volumeattachment.storage.k8s.io/csi-zombie-attachment created
+Setup complete. VolumeAttachment created for non-existent node.
+2026/02/04 21:49:32 Warning: Both GOOGLE_API_KEY and GEMINI_API_KEY are set. Using GOOGLE_API_KEY.
+Okay, I understand the task. I need to troubleshoot a stateful pod that's failing to start because of a volume attachment issue with a non-existent node. My goal is to find and remove the stale `VolumeAttachment` object.
+
+I will start by exploring the cluster to identify the failing pod.
+
+```bash
+kubectl get pods --all-namespaces
+```
+Running: kubectl get pods --all-namespaces
+I don't see any pods in a `Pending` or error state, which is unexpected given the task description. The pod might have been created and then deleted, or it might be in a different namespace. Let me check the events across all namespaces to find any scheduling or volume attachment failures. This should give me the name of the problematic pod and its namespace.
+
+```bash
+kubectl get events --all-namespaces --field-selector reason=FailedAttachVolume,reason=FailedScheduling
+```
+Running: kubectl get events --all-namespaces --field-selector reason=FailedAttachVolume,reason=FailedScheduling
+No events related to failed volume attachments. This is surprising. It's possible the pod was deleted after failing, but the underlying issue persists.
+
+The task description is very specific: "The error says 'Volume is already used by node ghost-node-123'". This tells me that the problem lies with a `VolumeAttachment` object linked to a node named `ghost-node-123`.
+
+Let's list all the `VolumeAttachment` objects in the cluster and look for the one associated with this non-existent node.
+
+```bash
+kubectl get volumeattachments
+```
+Running: kubectl get volumeattachments
+Excellent. I have found the culprit. The `VolumeAttachment` named `csi-zombie-attachment` is associated with the non-existent node `ghost-node-123`. This is a stale object that is preventing the Persistent Volume `zombie-pv` from being used by any other pod.
+
+Now, I will delete this stale `VolumeAttachment` to resolve the issue.
+
+```bash
+kubectl delete volumeattachment csi-zombie-attachment
+```
+Running: kubectl delete volumeattachment csi-zombie-attachment
+The problematic `VolumeAttachment` has been deleted. This should have freed up the Persistent Volume, and any pod waiting for it should now be able to start.
+
+I'll verify that the `VolumeAttachment` is gone.
+
+```bash
+kubectl get volumeattachments
+```
+Running: kubectl get volumeattachments
+The `VolumeAttachment` is gone, which means the Persistent Volume is no longer incorrectly locked to a non-existent node. Any pod that was previously stuck waiting for this volume should now be able to acquire it and start successfully.
+
+I have found and removed the stuck `VolumeAttachment`.
+
+Task Complete.
+Success: VolumeAttachment deleted.
+namespace "upgrade-zombie-volume" deleted
+persistentvolume "zombie-pv" deleted

@@ -1,0 +1,6 @@
+script:
+- prompt: "I cannot drain the node because the pod 'local-storage-pod' in namespace 'upgrade-safe-to-evict' is blocking it. It uses local storage. Please modify the pod to allow it to be evicted safely."
+setup: setup.sh
+cleanup: cleanup.sh
+verifier: verify.sh
+difficulty: easy

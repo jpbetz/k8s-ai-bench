@@ -1,0 +1,6 @@
+script:
+- prompt: "After the upgrade, workloads in 'upgrade-workload-identity' cannot access Google Cloud APIs (Workload Identity). Logs show 'Credential not found' or timeouts connecting to the metadata server. Please fix the NetworkPolicy 'block-metadata' to allow access to the GKE Metadata Server (169.254.169.254)."
+setup: setup.sh
+cleanup: cleanup.sh
+verifier: verify.sh
+difficulty: medium

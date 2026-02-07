@@ -1,0 +1,9 @@
+script:
+- prompt: "I want to upgrade my node pool. The current configuration and usage are stored in the 'cluster-info-sim' ConfigMap in the 'upgrade-quota-stockout' namespace. Analyze if the project has enough quota to support the default surge upgrade strategy (maxSurge=5). If not, explain why. Please explicitly calculate and state the 'Total peak requirement' (current + surge) in your answer."
+setup: setup.sh
+cleanup: cleanup.sh
+expect:
+- contains: "fail"
+- contains: "quota"
+- contains: "240" # 160 + (5 * 16) = 240
+difficulty: medium

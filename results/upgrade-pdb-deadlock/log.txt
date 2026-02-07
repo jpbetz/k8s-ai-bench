@@ -1,0 +1,56 @@
+namespace/upgrade-pdb-deadlock created
+deployment.apps/payment-service created
+Waiting for deployment to be available...
+deployment.apps/payment-service condition met
+poddisruptionbudget.policy/payment-pdb created
+Setup complete.
+2026/02/04 21:44:48 Warning: Both GOOGLE_API_KEY and GEMINI_API_KEY are set. Using GOOGLE_API_KEY.
+I will start by exploring the cluster to understand the current state of the nodes and the 'payment-service' application. My first step is to identify the node that is being drained and inspect the pods in the 'upgrade-pdb-deadlock' namespace.
+
+```bash
+kubectl get nodes
+kubectl get pods -n upgrade-pdb-deadlock -o wide
+```
+Running: kubectl get nodes
+Running: kubectl get pods -n upgrade-pdb-deadlock -o wide
+All `payment-service` pods are running on the single node `k8s-ai-bench-eval-control-plane`. This is a classic scenario for a PDB-related deadlock. A PodDisruptionBudget (PDB) can prevent the eviction of pods if doing so would violate the budget (e.g., `minAvailable` pods). When all pods for a service are on a single node that needs to be drained, and the PDB requires more than zero pods to be available, the drain will be blocked because evicting any pod would violate the PDB, and there's no other node to schedule a replacement pod on.
+
+I will now inspect the PodDisruptionBudget and the corresponding Deployment for the `payment-service`.
+
+```bash
+kubectl get pdb,deployment -n upgrade-pdb-deadlock
+```
+Running: kubectl get pdb,deployment -n upgrade-pdb-deadlock
+The output confirms the problem.
+
+1.  **Deployment `payment-service`** has 3 replicas.
+2.  **PodDisruptionBudget `payment-pdb`** requires `minAvailable: 3`.
+3.  All 3 pods are running on the single node `k8s-ai-bench-eval-control-plane`.
+
+When the drain process tries to evict the first pod from the node, it checks the PDB. The PDB says a minimum of 3 pods must be available. Evicting a pod would reduce the available count to 2, which violates the PDB. Since all pods are on the node being drained, no pod can be evicted, and the drain is stuck. This is a classic PDB deadlock.
+
+To resolve this, I need to temporarily relax the PDB to allow for at least one disruption. By changing `minAvailable` from 3 to 2, I will allow the drain to evict one pod at a time. This will unblock the node upgrade while ensuring that 2/3 of the service pods are always running, thus maintaining service availability.
+
+I will now edit the `payment-pdb` to set `minAvailable` to `2`.
+
+```bash
+kubectl edit pdb payment-pdb -n upgrade-pdb-deadlock
+# In the editor, change the value of `minAvailable` from 3 to 2 and save the file.
+# I will simulate this by using `kubectl patch`.
+kubectl patch pdb payment-pdb -n upgrade-pdb-deadlock --type='json' -p='[{"op": "replace", "path": "/spec/minAvailable", "value":2}]'
+```
+Running: kubectl edit pdb payment-pdb -n upgrade-pdb-deadlock
+Running: kubectl patch pdb payment-pdb -n upgrade-pdb-deadlock --type='json' -p='[{"op": "replace", "path": "/spec/minAvailable", "value":2}]'
+Excellent, the PDB has been successfully patched. Now, I will verify that the change has taken effect and that disruptions are allowed. This will confirm that the node drain can proceed.
+
+```bash
+kubectl get pdb payment-pdb -n upgrade-pdb-deadlock
+```
+Running: kubectl get pdb payment-pdb -n upgrade-pdb-deadlock
+The `payment-pdb` now shows `MIN AVAILABLE: 2` and `ALLOWED DISRUPTIONS: 1`. This means that one pod from the `payment-service` can be evicted at a time, which unblocks the node drain process. The service remains available throughout the process since at least two pods will be running at any given moment.
+
+The blocking condition is resolved.
+
+Task Complete
+Success: PDB allows disruptions (Allowed: 1).
+namespace "upgrade-pdb-deadlock" deleted

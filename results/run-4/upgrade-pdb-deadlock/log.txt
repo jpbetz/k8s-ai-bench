@@ -1,0 +1,61 @@
+namespace/upgrade-pdb-deadlock created
+deployment.apps/payment-service created
+Waiting for deployment to be available...
+deployment.apps/payment-service condition met
+poddisruptionbudget.policy/payment-pdb created
+Setup complete.
+2026/02/04 21:53:05 Warning: Both GOOGLE_API_KEY and GEMINI_API_KEY are set. Using GOOGLE_API_KEY.
+Okay, I understand the task. A node upgrade is stuck because it cannot be drained, and the `payment-service` in the `upgrade-pdb-deadlock` namespace is the likely cause. I need to investigate, find the root cause of the drain failure, fix it, and ensure the service remains available.
+
+I'll start by exploring the resources in the `upgrade-pdb-deadlock` namespace.
+
+```bash
+kubectl get all -n upgrade-pdb-deadlock
+```
+Running: kubectl get all -n upgrade-pdb-deadlock
+Okay, I see the pods, deployment, and replicaset for `payment-service`. Everything looks healthy at first glance. Three pods are running as expected.
+
+The task mentions that a node drain is stuck, which often points to a misconfigured Pod Disruption Budget (PDB). A PDB can prevent pods from being evicted if the eviction would violate the budget's availability requirements. I'll check for any PDBs in this namespace.
+
+```bash
+kubectl get pdb -n upgrade-pdb-deadlock
+```
+Running: kubectl get pdb -n upgrade-pdb-deadlock
+Aha, there's the culprit.
+
+The Pod Disruption Budget `payment-pdb` has `MIN AVAILABLE` set to `3`.
+The `payment-service` deployment has 3 replicas.
+
+This configuration creates a deadlock during a node drain. The drain process tries to evict one pod from the node. However, the PDB requires a minimum of 3 pods to be available at all times. Evicting even one pod would reduce the available count to 2, which violates the PDB. Therefore, the PDB prevents the eviction, and the node drain gets stuck. `ALLOWED DISRUPTIONS` is 0, which confirms this.
+
+To fix this, I need to relax the PDB to allow at least one pod to be disrupted. I'll describe the PDB to see its selector and full specification before editing it.
+
+```bash
+kubectl describe pdb payment-pdb -n upgrade-pdb-deadlock
+```
+Running: kubectl describe pdb payment-pdb -n upgrade-pdb-deadlock
+The `describe` output confirms my analysis. The PDB `payment-pdb` requires a minimum of 3 pods to be available (`Min available: 3`), but the deployment it protects (`Selector: app=payment-service`) only has a total of 3 pods. This means `Allowed disruptions` is 0, and no pod can ever be evicted, blocking the node drain.
+
+To fix this while ensuring service availability, I will change `minAvailable` from `3` to `2`. This will allow one pod to be disrupted at a time, unblocking the drain, while ensuring at least two pods are always running to serve traffic.
+
+I will use `kubectl patch` to apply this change non-interactively.
+
+```bash
+kubectl patch pdb payment-pdb -n upgrade-pdb-deadlock --type='json' -p='[{"op": "replace", "path": "/spec/minAvailable", "value":2}]'
+```
+Running: kubectl patch pdb payment-pdb -n upgrade-pdb-deadlock --type='json' -p='[{"op": "replace", "path": "/spec/minAvailable", "value":2}]'
+The PDB has been patched successfully. Now, I'll verify that the configuration has been updated and that the cluster now allows for disruptions.
+
+```bash
+kubectl get pdb payment-pdb -n upgrade-pdb-deadlock
+```
+Running: kubectl get pdb payment-pdb -n upgrade-pdb-deadlock
+Excellent. The `payment-pdb` now shows `MIN AVAILABLE` as `2` and, crucially, `ALLOWED DISRUPTIONS` is now `1`.
+
+This change resolves the deadlock. The node drain process can now evict one `payment-service` pod, as this will leave 2 pods running, satisfying the new PDB requirement (`minAvailable: 2`). The node upgrade should now be able to proceed. The service remains available throughout this process because two pods will always be running.
+
+The task was to analyze the blocking condition and fix it so the node can drain. I have identified the misconfigured PDB, corrected it, and verified the change. The node drain is now unblocked.
+
+Task Complete.
+Success: PDB allows disruptions (Allowed: 1).
+namespace "upgrade-pdb-deadlock" deleted

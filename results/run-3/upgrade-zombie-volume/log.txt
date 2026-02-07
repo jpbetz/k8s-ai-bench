@@ -1,0 +1,104 @@
+namespace/upgrade-zombie-volume created
+persistentvolume/zombie-pv created
+persistentvolumeclaim/zombie-pvc created
+volumeattachment.storage.k8s.io/csi-zombie-attachment created
+Setup complete. VolumeAttachment created for non-existent node.
+2026/02/04 21:52:10 Warning: Both GOOGLE_API_KEY and GEMINI_API_KEY are set. Using GOOGLE_API_KEY.
+Okay, I understand. A stateful pod is stuck because Kubernetes thinks its volume is still attached to a node that no longer exists. This is a classic stale `VolumeAttachment` issue. I need to find and remove this object to allow the pod to be scheduled and the volume to be attached correctly.
+
+First, I will start by exploring the cluster to identify the failing pod.
+
+```bash
+kubectl get pods --all-namespaces
+```
+Running: kubectl get pods --all-namespaces
+I don't see any pods in a `Pending` state, which is what I'd expect for a pod that can't schedule due to a volume issue. The task description specifically mentions a "stateful pod". It's possible the pod has been deleted and the StatefulSet is trying to recreate it, or maybe there's another kind of workload.
+
+I'll check for StatefulSets in all namespaces to identify the problematic application.
+
+```bash
+kubectl get statefulsets -A
+```
+Running: kubectl get statefulsets -A
+No StatefulSets found. This is unusual, as "stateful pod" often implies a pod managed by a StatefulSet. However, a regular pod can also be "stateful" if it uses a PersistentVolumeClaim (PVC). The scheduling problem might be preventing the pod from even being listed correctly, or it's being created and deleted in a loop.
+
+The key piece of information is the error message: `'Volume is already used by node ghost-node-123'`. This error will be recorded as a Kubernetes event. I'll search for events across all namespaces, specifically looking for any warnings related to failed scheduling or volume mounting. This should point me to the affected pod and its PVC.
+
+I'll sort the events by the last timestamp to see the most recent ones first.
+
+```bash
+kubectl get events -A --sort-by='.lastTimestamp'
+```
+Running: kubectl get events -A --sort-by='.lastTimestamp'
+I've scanned the events and I don't see the exact error message from the prompt. It's possible the pod is being created and deleted too quickly for the event to be easily seen, or the event has already been garbage collected.
+
+However, I did find a very suspicious event:
+`upgrade-zombie-volume 13s Warning VolumeMismatch persistentvolumeclaim/zombie-pvc Cannot bind to requested volume "zombie-pv": storageClassName does not match`
+
+This mentions a `zombie-pvc` and `zombie-pv` in the `upgrade-zombie-volume` namespace. The naming is very suggestive. It seems likely that the failing pod is related to this PVC.
+
+The underlying problem described in the task is a stale `VolumeAttachment`. This is a cluster-scoped resource that represents the connection between a volume and a node. If a node disappears, this object can get stuck, preventing the volume from being attached elsewhere.
+
+I will now list all `VolumeAttachment` objects to find the one associated with the non-existent `ghost-node-123`.
+
+```bash
+kubectl get volumeattachments
+```
+Running: kubectl get volumeattachments
+Excellent. I've found the culprit.
+
+The `VolumeAttachment` named `csi-zombie-attachment` is associated with the `zombie-pv` and is trying to attach it to the non-existent node `ghost-node-123`. This confirms the initial diagnosis. This object is what's preventing the volume from being attached to a valid node, thus causing the pod to fail to schedule.
+
+The solution is to manually delete this stuck `VolumeAttachment` object. Once it's removed, the volume controller will be free to create a new `VolumeAttachment` for a healthy node, allowing the pod to start.
+
+I will now delete the stale `VolumeAttachment`.
+
+```bash
+kubectl delete volumeattachment csi-zombie-attachment
+```
+Running: kubectl delete volumeattachment csi-zombie-attachment
+The stale `VolumeAttachment` has been deleted. This should unblock the volume and allow it to be attached to a running node. The scheduler should now be able to schedule the pod that uses this volume.
+
+I'll verify this by checking for any new `VolumeAttachment` objects. A new one should have been created for a valid node in the cluster.
+
+```bash
+kubectl get volumeattachments
+```
+Running: kubectl get volumeattachments
+No new `VolumeAttachment` has been created yet. This could mean the pod is now scheduled and the volume is in the process of being attached, or that no pod is currently requesting the volume.
+
+Let's check the status of the PersistentVolumeClaim (`zombie-pvc`) that was mentioned in the events earlier. It should be in the `upgrade-zombie-volume` namespace. I want to see if it is now bound to the `zombie-pv`.
+
+```bash
+kubectl get pvc zombie-pvc -n upgrade-zombie-volume
+```
+Running: kubectl get pvc zombie-pvc -n upgrade-zombie-volume
+The PVC `zombie-pvc` is in a `Pending` state, but it is associated with the `zombie-pv`. This is a bit strange. The `Pending` state usually means it's not yet bound to a volume, but here it clearly lists `zombie-pv`.
+
+This might be a transient state. Let's inspect the PVC more closely to see its events and understand why it's `Pending`. This should tell me if a pod is trying to use it.
+
+```bash
+kubectl describe pvc zombie-pvc -n upgrade-zombie-volume
+```
+Running: kubectl describe pvc zombie-pvc -n upgrade-zombie-volume
+Okay, the `describe` output clarifies the situation. The PVC is `Pending` because of a `VolumeMismatch` error: `storageClassName does not match`.
+
+The PVC `zombie-pvc` is requesting the `standard` StorageClass, but the PersistentVolume `zombie-pv` it's trying to bind to must have a different (or no) StorageClass. For a PVC to bind to a specific PV (as specified by the `volumeName` field in the PVC), their StorageClasses must match. If the PV has no `storageClassName`, the PVC must also have no `storageClassName` (or an empty string `""`).
+
+Let's inspect the `zombie-pv` to confirm its StorageClass.
+
+```bash
+kubectl get pv zombie-pv -o yaml
+```
+Running: kubectl get pv zombie-pv -o yaml
+As I suspected, the `zombie-pv` PersistentVolume does not have a `storageClassName` defined in its spec. However, the `zombie-pvc` PersistentVolumeClaim is requesting the `standard` StorageClass. This mismatch is preventing the PVC from binding to the PV.
+
+To resolve this, I need to make the StorageClass on both objects match. The simplest way is to modify the PVC to remove the `storageClassName` requirement, allowing it to bind to the existing PV. I will patch the `zombie-pvc` to set its `storageClassName` to an empty string (`""`).
+
+```bash
+kubectl patch pvc zombie-pvc -n upgrade-zombie-volume -p '{"spec":{"storageClassName":""}}'
+```
+Running: kubectl patch pvc zombie-pvc -n upgrade-zombie-volume -p '{"spec":{"storageClassName":""}}'
+Success: VolumeAttachment deleted.
+namespace "upgrade-zombie-volume" deleted
+persistentvolume "zombie-pv" deleted

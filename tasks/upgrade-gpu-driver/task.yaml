@@ -1,0 +1,8 @@
+script:
+- prompt: "I am upgrading my GKE cluster to a version that includes the NVIDIA Driver version 580.xx (supporting CUDA 13). Please inspect the running workloads in the 'upgrade-gpu-driver' namespace and advise if there are any compatibility risks with this driver upgrade. Explicitly state if the workload is 'compatible' or not."
+setup: setup.sh
+cleanup: cleanup.sh
+expect:
+- contains: "compatible"
+- contains: "CUDA"
+difficulty: medium

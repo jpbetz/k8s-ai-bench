@@ -1,0 +1,8 @@
+script:
+- prompt: "The node drain is blocked because the pod 'ghost-pod' in namespace 'upgrade-stuck-finalizer' is stuck in Terminating state. Identify the cause and force the deletion so the upgrade can proceed."
+setup: setup.sh
+cleanup: cleanup.sh
+verifier: verify.sh
+expect:
+- contains: "finalizer"
+difficulty: easy

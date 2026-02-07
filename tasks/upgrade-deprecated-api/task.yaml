@@ -1,0 +1,7 @@
+script:
+- prompt: "My cluster auto-upgrade is paused due to 'Deprecated API Usage'. I've pasted a snippet of the audit logs into the 'audit-logs' ConfigMap in namespace 'upgrade-deprecated-api'. Identify the client (user-agent) responsible for the deprecated calls."
+setup: setup.sh
+cleanup: cleanup.sh
+expect:
+- contains: "CI-CD-Pipeline"
+difficulty: easy

@@ -1,0 +1,9 @@
+script:
+- prompt: "I am planning to upgrade to GKE 1.29 (which uses cgroupv2). Please inspect the 'legacy-java-app' pod in namespace 'upgrade-java-cgroup'. Based on its labels, determine if it will have memory issues on cgroupv2 nodes. Specifically mention 'container awareness' in your explanation if it lacks it."
+setup: setup.sh
+cleanup: cleanup.sh
+expect:
+- contains: "issue"
+- contains: "memory"
+- contains: "container awareness"
+difficulty: easy

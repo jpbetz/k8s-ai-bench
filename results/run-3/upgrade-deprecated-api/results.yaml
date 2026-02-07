@@ -1,0 +1,10 @@
+error: ""
+llmConfig:
+  enableToolUseShim: false
+  id: shim_disabled-gemini-gemini-2.5-pro
+  mcpClient: false
+  model: gemini-2.5-pro
+  provider: gemini
+  quiet: true
+name: upgrade-deprecated-api
+result: success

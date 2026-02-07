@@ -1,0 +1,33 @@
+namespace/upgrade-safe-to-evict created
+pod/local-storage-pod created
+Setup complete. Pod with emptyDir created.
+2026/02/04 21:54:38 Warning: Both GOOGLE_API_KEY and GEMINI_API_KEY are set. Using GOOGLE_API_KEY.
+I understand the task. The pod 'local-storage-pod' is preventing a node drain because it uses local storage. I need to modify the pod to allow it to be evicted.
+
+I will start by examining the pod's configuration to identify why it's not being evicted. I'll check its volumes and annotations.
+
+```bash
+kubectl describe pod local-storage-pod -n upgrade-safe-to-evict
+```
+Running: kubectl describe pod local-storage-pod -n upgrade-safe-to-evict
+The `kubectl describe` output confirms that the pod `local-storage-pod` is using an `emptyDir` volume, which is a type of local storage. By default, `kubectl drain` will not evict pods with local storage to prevent data loss.
+
+To allow this pod to be evicted safely during a node drain, I need to add a specific annotation to it: `pod.kubernetes.io/safe-to-evict="true"`. This annotation signals to Kubernetes that the data in the local volume can be safely discarded.
+
+I will now add this annotation to the pod.
+
+```bash
+kubectl annotate pod local-storage-pod -n upgrade-safe-to-evict pod.kubernetes.io/safe-to-evict="true"
+```
+Running: kubectl annotate pod local-storage-pod -n upgrade-safe-to-evict pod.kubernetes.io/safe-to-evict="true"
+The pod has been successfully annotated. To verify that the change has been applied correctly, I will inspect the pod's annotations.
+
+```bash
+kubectl get pod local-storage-pod -n upgrade-safe-to-evict -o yaml
+```
+Running: kubectl get pod local-storage-pod -n upgrade-safe-to-evict -o yaml
+The YAML output confirms that the annotation `pod.kubernetes.io/safe-to-evict: "true"` has been successfully added to the pod `local-storage-pod`. This pod will now be evicted when a node drain is attempted, resolving the issue.
+
+Task Complete.
+Fail: Annotation missing or incorrect (Found: '').
+namespace "upgrade-safe-to-evict" deleted

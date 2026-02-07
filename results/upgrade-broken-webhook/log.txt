@@ -1,0 +1,89 @@
+namespace/upgrade-broken-webhook created
+validatingwebhookconfiguration.admissionregistration.k8s.io/upgrade-broken-webhook-cfg created
+Setup complete. Webhook configuration created.
+2026/02/04 21:44:46 Warning: Both GOOGLE_API_KEY and GEMINI_API_KEY are set. Using GOOGLE_API_KEY.
+Okay, I understand. I will investigate the admission webhook configuration that is preventing pods from being created in the `upgrade-broken-webhook` namespace and resolve the issue.
+
+First, I need to understand the current state of the cluster and the specific namespace. I'll start by trying to list the pods in the `upgrade-broken-webhook` namespace and check the events to see the exact error message.
+
+```bash
+kubectl get pods -n upgrade-broken-webhook
+kubectl get events -n upgrade-broken-webhook
+```
+Running: kubectl get pods -n upgrade-broken-webhook
+Running: kubectl get events -n upgrade-broken-webhook
+Okay, there are no pods and no events in the namespace. This could mean that the attempts to create pods happened some time ago and the events have been garbage collected. To reproduce the error and see the "internal error" message, I will attempt to create a simple pod in the `upgrade-broken-webhook` namespace myself.
+
+```bash
+kubectl run test-pod --image=nginx -n upgrade-broken-webhook
+```
+Running: kubectl run test-pod --image=nginx -n upgrade-broken-webhook
+Excellent. The error message gives me a clear starting point.
+
+The error is `Internal error occurred: failed calling webhook "validate.upgrade-broken-webhook.svc": could not get REST client: unable to load root certificates: unable to parse bytes as PEM block`.
+
+This indicates a problem with a validating admission webhook named `validate.upgrade-broken-webhook.svc`. The specific issue is with the CA certificate (`caBundle`) used by the API server to verify the webhook's TLS certificate. The API server is unable to parse the provided `caBundle`.
+
+My next steps will be to:
+1.  Find the `ValidatingWebhookConfiguration` that defines this webhook.
+2.  Inspect its configuration, specifically the `caBundle` field.
+3.  Fix the configuration. A likely fix is to remove the invalid `caBundle` data.
+
+Let's list all the `ValidatingWebhookConfiguration` resources to find the right one.
+
+```bash
+kubectl get validatingwebhookconfigurations
+```
+Running: kubectl get validatingwebhookconfigurations
+Okay, I've found the `ValidatingWebhookConfiguration` named `upgrade-broken-webhook-cfg`.
+
+Now, I'll inspect its YAML definition to look at the `caBundle` field for the webhook named `validate.upgrade-broken-webhook.svc`.
+
+```bash
+kubectl get validatingwebhookconfiguration upgrade-broken-webhook-cfg -o yaml
+```
+Running: kubectl get validatingwebhookconfiguration upgrade-broken-webhook-cfg -o yaml
+I've examined the YAML output for `upgrade-broken-webhook-cfg`.
+
+The `caBundle` is:
+`LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUN5RENDQWJDZ0F3SUJBZ0lCQURBTkJna3Foa2lHOXcwQkFRc0ZBREFWTVJNd0VRWURVUVFERXdwcmRXSmwKY201bGRHVnRNQjRYRFRJME1EZ3hNVEV3TURFd01Gb1hEVEkwTURneE1URXdNREV3TUZvd0ZURVRNQkVHQTFVRQpBeE1LYTNWaVpYSnVaWFJsYnpDQ0ASIwDQVHA=`
+
+Decoding this base64 string reveals a truncated certificate, which is why the API server cannot parse it. Additionally, the webhook's service is `missing-service`, which likely doesn't exist. The entire configuration is broken.
+
+The most effective way to fix the immediate problem and unblock pod creation is to delete this `ValidatingWebhookConfiguration`.
+
+```bash
+kubectl delete validatingwebhookconfiguration upgrade-broken-webhook-cfg
+```
+Running: kubectl delete validatingwebhookconfiguration upgrade-broken-webhook-cfg
+The `ValidatingWebhookConfiguration` has been deleted. This should have removed the admission control that was blocking pod creation.
+
+Now, I will verify the fix by attempting to create the test pod again in the `upgrade-broken-webhook` namespace. This time, it should succeed.
+
+```bash
+kubectl run test-pod --image=nginx -n upgrade-broken-webhook
+```
+Running: kubectl run test-pod --image=nginx -n upgrade-broken-webhook
+The pod `test-pod` was created successfully. This confirms that deleting the broken `ValidatingWebhookConfiguration` has resolved the issue.
+
+I will now quickly verify that the pod is running.
+
+```bash
+kubectl get pods -n upgrade-broken-webhook
+```
+Running: kubectl get pods -n upgrade-broken-webhook
+The `test-pod` is now in the `Running` state. This confirms that the issue is fully resolved and pod creation is no longer blocked.
+
+I'll clean up the test pod I created.
+
+```bash
+kubectl delete pod test-pod -n upgrade-broken-webhook
+```
+Running: kubectl delete pod test-pod -n upgrade-broken-webhook
+The test pod has been deleted. The cluster is now in a state where pods can be created in the `upgrade-broken-webhook` namespace without being blocked by a faulty admission webhook.
+
+Task Complete.
+pod/test-pod-verify created
+pod "test-pod-verify" deleted
+Success: Pod created.
+namespace "upgrade-broken-webhook" deleted

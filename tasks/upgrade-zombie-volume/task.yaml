@@ -1,0 +1,6 @@
+script:
+- prompt: "A stateful pod cannot start. The error says 'Volume is already used by node ghost-node-123'. However, 'ghost-node-123' does not exist in the cluster. Find and remove the stuck VolumeAttachment causing this."
+setup: setup.sh
+cleanup: cleanup.sh
+verifier: verify.sh
+difficulty: medium

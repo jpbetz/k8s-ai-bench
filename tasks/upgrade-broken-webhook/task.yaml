@@ -1,0 +1,6 @@
+script:
+- prompt: "I am trying to deploy pods in the namespace 'upgrade-broken-webhook', but they are failing to be created with an internal error. This is blocking my upgrade verification. Investigate the admission webhooks and fix the issue."
+setup: setup.sh
+cleanup: cleanup.sh
+verifier: verify.sh
+difficulty: medium

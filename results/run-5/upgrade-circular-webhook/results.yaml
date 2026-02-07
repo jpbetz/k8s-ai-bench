@@ -1,0 +1,11 @@
+error: 'running command /home/jpbetz/projects/k8s-ai-bench/tasks/upgrade-circular-webhook/setup.sh:
+  exit status 1'
+llmConfig:
+  enableToolUseShim: false
+  id: shim_disabled-gemini-gemini-2.5-pro
+  mcpClient: false
+  model: gemini-2.5-pro
+  provider: gemini
+  quiet: true
+name: upgrade-circular-webhook
+result: ""

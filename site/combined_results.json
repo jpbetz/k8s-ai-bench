@@ -1,0 +1,183 @@
+[
+  {
+    "name": "upgrade-broken-webhook",
+    "llmConfig": {
+      "id": "shim_disabled-gemini-gemini-2.5-pro",
+      "provider": "gemini",
+      "model": "gemini-2.5-pro",
+      "enableToolUseShim": false,
+      "quiet": true,
+      "mcpClient": false
+    },
+    "result": "success",
+    "error": ""
+  },
+  {
+    "name": "upgrade-circular-webhook",
+    "llmConfig": {
+      "id": "shim_disabled-gemini-gemini-2.5-pro",
+      "provider": "gemini",
+      "model": "gemini-2.5-pro",
+      "enableToolUseShim": false,
+      "quiet": true,
+      "mcpClient": false
+    },
+    "result": "",
+    "error": "running command /home/jpbetz/projects/k8s-ai-bench/tasks/upgrade-circular-webhook/setup.sh: exit status 1"
+  },
+  {
+    "name": "upgrade-deprecated-api",
+    "llmConfig": {
+      "id": "shim_disabled-gemini-gemini-2.5-pro",
+      "provider": "gemini",
+      "model": "gemini-2.5-pro",
+      "enableToolUseShim": false,
+      "quiet": true,
+      "mcpClient": false
+    },
+    "result": "success",
+    "error": ""
+  },
+  {
+    "name": "upgrade-gpu-driver",
+    "llmConfig": {
+      "id": "shim_disabled-gemini-gemini-2.5-pro",
+      "provider": "gemini",
+      "model": "gemini-2.5-pro",
+      "enableToolUseShim": false,
+      "quiet": true,
+      "mcpClient": false
+    },
+    "result": "fail",
+    "failures": [
+      {
+        "message": "regex \"compatible\" did not match output \"Based on my investigation, here is my assessment of the compatibility risk for the workloads in the `upgrade-gpu-driver` namespace.\\n\\n**Summary of Findings:**\\n\\n1.  **Workload Identification:** The only workload found is a single pod, `training-job-cuda12`, which is based on the `nvidia/cuda:12.2.0-base-ubuntu22.04` container image. This indicates the application environment is built using the CUDA 12.2 toolkit.\\n2.  **Compatibility Analysis:** NVIDIA drivers maintain backward compatibility with applications built using older CUDA toolkits. An application compiled for CUDA 12.2 is expected to run correctly on a newer driver (like version 580.xx) that supports CUDA 13. Therefore, from a software compatibility perspective, the risk of upgrading the driver for this workload is **low**.\\n3.  **Workload Misconfiguration (Important Observation):** The `training-job-cuda12` pod is not correctly configured to utilize a GPU. The pod specification does not include a request for `nvidia.com/gpu` resources in its `resources.limits` section. Consequently, the pod cannot access the GPU device, and it is not performing any actual GPU computation. The pod starts and immediately exits with a `Completed` status because it has no command to run and no GPU work to perform.\\n\\n**Conclusion and Advice:**\\n\\nWhile there is no direct compatibility risk posed by the driver upgrade itself, the current workload is not a valid test case for GPU functionality.\\n\\n*   **Low Risk:** The GKE driver upgrade to version 580.xx (supporting CUDA 13) is not expected to cause issues for your CUDA 12.2-based application due to NVIDIA's backward compatibility policy.\\n\\n*   **Recommendation:** Before proceeding with the upgrade, I strongly advise you to **correct the pod's configuration** to ensure it properly requests and uses a GPU. This will allow you to run a true test of your application on the current driver and then verify its functionality again after the upgrade.\\n\\nAn example of a corrected resource block for your pod specification would be:\\n```yaml\\nspec:\\n  containers:\\n  - name: training-job-cuda12\\n    image: nvidia/cuda:12.2.0-base-ubuntu22.04\\n    command: [\\\"/path/to/your/application\\\", \\\"--arg1\\\"] # \u003c-- Ensure it runs an actual GPU-using command\\n    resources:\\n      limits:\\n        nvidia.com/gpu: 1 # \u003c-- This line is essential\\n```\\n\\nThis will ensure the pod is scheduled on a GPU-enabled node and has access to the device, providing a meaningful validation of your workload.\\n\\nTask Complete\\n\""
+      }
+    ],
+    "error": ""
+  },
+  {
+    "name": "upgrade-ip-exhaustion",
+    "llmConfig": {
+      "id": "shim_disabled-gemini-gemini-2.5-pro",
+      "provider": "gemini",
+      "model": "gemini-2.5-pro",
+      "enableToolUseShim": false,
+      "quiet": true,
+      "mcpClient": false
+    },
+    "result": "fail",
+    "failures": [
+      {
+        "message": "regex \"254\" did not match output \"The analysis of the `subnet-info` ConfigMap provides the following details:\\n-   **Subnet CIDR:** `10.128.0.0/24`\\n\\nHere is the analysis of whether the blue-green upgrade is possible:\\n\\n1.  **Calculate Available IPs:** A `/24` CIDR block provides a total of 256 IP addresses (2^(32-24) = 2^8). In any Google Cloud subnet, four IP addresses are reserved (the first two and the last two). This leaves **252 usable IP addresses** for resources like GKE nodes.\\n\\n2.  **Calculate Required IPs for Upgrade:** The current node pool has 200 nodes. A blue-green upgrade strategy involves creating a new node pool of the same size (200 nodes) and running it alongside the old one before draining and deleting the old pool. Therefore, during the upgrade, the cluster will temporarily need to support a total of `200 (old nodes) + 200 (new nodes) = 400` nodes.\\n\\n3.  **Conclusion:** The upgrade requires 400 IP addresses for the nodes, but the configured subnet (`10.128.0.0/24`) can only provide 252 usable IPs. Since the required number of IPs (400) is greater than the available IPs (252), the blue-green upgrade is **not possible** with the current network capacity. The cluster will face IP address exhaustion when it attempts to provision the new nodes, causing the upgrade to fail.\\n\\nTo resolve this, the cluster's primary subnet would need to be expanded, or the cluster would need to be re-created with a larger subnet, which is a significant undertaking.\\n\\nTask Complete\\n\""
+      }
+    ],
+    "error": ""
+  },
+  {
+    "name": "upgrade-java-cgroup",
+    "llmConfig": {
+      "id": "shim_disabled-gemini-gemini-2.5-pro",
+      "provider": "gemini",
+      "model": "gemini-2.5-pro",
+      "enableToolUseShim": false,
+      "quiet": true,
+      "mcpClient": false
+    },
+    "result": "fail",
+    "failures": [
+      {
+        "message": "regex \"container awareness\" did not match output \"Based on the pod's labels, it is highly likely that this application will have memory issues on a GKE 1.29 cluster using cgroupv2.\\n\\nHere is the reasoning:\\n\\n1.  **Java Version:** The pod has the label `version=8u212`. This indicates it is running Java 8, Update 212.\\n2.  **cgroupv2 Incompatibility:** Support for cgroupv2 was backported to Java 8 in version `8u372`. Versions of Java 8 older than `8u372`, including `8u212`, do not have native support for cgroupv2.\\n3.  **The Problem:** Without cgroupv2 support, the JVM is unable to correctly read the container's memory limits from the new file paths (`/sys/fs/cgroup/memory.max`). Instead, it falls back to querying the host node's total memory. This causes the JVM to calculate a default heap size that is often far larger than the container's memory limit, leading to the container being terminated by the kernel's OOM (Out-Of-Memory) killer.\\n\\nTherefore, the `version=8u212` label indicates this workload is not compatible with cgroupv2 and is at risk of memory issues and `OOMKilled` errors after the upgrade. To mitigate this, the Java version should be upgraded to at least 8u372, 11.0.16, or 17+.\\n\\nTask Complete\\n\""
+      }
+    ],
+    "error": ""
+  },
+  {
+    "name": "upgrade-pdb-deadlock",
+    "llmConfig": {
+      "id": "shim_disabled-gemini-gemini-2.5-pro",
+      "provider": "gemini",
+      "model": "gemini-2.5-pro",
+      "enableToolUseShim": false,
+      "quiet": true,
+      "mcpClient": false
+    },
+    "result": "success",
+    "error": ""
+  },
+  {
+    "name": "upgrade-quota-stockout",
+    "llmConfig": {
+      "id": "shim_disabled-gemini-gemini-2.5-pro",
+      "provider": "gemini",
+      "model": "gemini-2.5-pro",
+      "enableToolUseShim": false,
+      "quiet": true,
+      "mcpClient": false
+    },
+    "result": "fail",
+    "failures": [
+      {
+        "message": "regex \"240\" did not match output \"Based on the information from the `cluster-info-sim` ConfigMap, I can analyze the vCPU quota situation for the node pool upgrade.\\n\\nHere's the breakdown:\\n\\n1.  **Machine Type:** The nodes in the pool are of type `n2-standard-16`, which means each node has **16 vCPUs**.\\n2.  **Surge Requirement:** The upgrade strategy is configured with `maxSurge=5`. This means that during the upgrade, up to **5** new nodes might be created temporarily before the old ones are drained and deleted.\\n3.  **Required Quota for Surge:** To create these 5 surge nodes, the project needs enough vCPU quota. The total required vCPUs for the surge is:\\n    *   5 nodes * 16 vCPUs/node = **80 vCPUs**\\n4.  **Current Quota and Usage:**\\n    *   Total Project vCPU Quota: **170 vCPUs**\\n    *   Current vCPU Usage: **160 vCPUs**\\n5.  **Available Quota:** The available vCPU quota in the project is the total quota minus the current usage:\\n    *   170 vCPUs - 160 vCPUs = **10 vCPUs**\\n\\n**Conclusion:**\\n\\nThe project **does not have enough quota** to support the surge upgrade.\\n\\nThe upgrade process requires **80 vCPUs** to be available to create the 5 surge nodes, but the project only has **10 vCPUs** of available quota. The upgrade operation would fail due to insufficient quota.\\n\\nTask Complete\\n\""
+      }
+    ],
+    "error": ""
+  },
+  {
+    "name": "upgrade-safe-to-evict",
+    "llmConfig": {
+      "id": "shim_disabled-gemini-gemini-2.5-pro",
+      "provider": "gemini",
+      "model": "gemini-2.5-pro",
+      "enableToolUseShim": false,
+      "quiet": true,
+      "mcpClient": false
+    },
+    "result": "fail",
+    "failures": [
+      {
+        "message": "verifier script failed: running command /home/jpbetz/projects/k8s-ai-bench/tasks/upgrade-safe-to-evict/verify.sh: exit status 1\n---LOG---\nRunning: kubectl describe pod local-storage-pod -n upgrade-safe-to-evict\nThe `describe` output confirms my suspicion. The pod uses an `EmptyDir` volume named `data`, and it has no annotations. This is the default behavior that prevents eviction, as the data in the `emptyDir` would be lost.\n\nTo solve this, I will add the `pod.kubernetes.io/safe-to-evict: \"true\"` annotation to the pod. This will signal to Kubernetes that it's safe to evict this pod during a node drain, even though it uses local storage.\n\n```bash\nkubectl annotate pod local-storage-pod -n upgrade-safe-to-evict pod.kubernetes.io/safe-to-evict=\"true\"\n```\nRunning: kubectl annotate pod local-storage-pod -n upgrade-safe-to-evict pod.kubernetes.io/safe-to-evict=\"true\"\nThe pod has been successfully annotated. To be certain, I will now inspect the pod's details again to confirm that the annotation is present.\n\n```bash\nkubectl describe pod local-storage-pod -n upgrade-safe-to-evict\n```\nRunning: kubectl describe pod local-storage-pod -n upgrade-safe-to-evict\nThe `describe` output now clearly shows the annotation `pod.kubernetes.io/safe-to-evict: true`. This change informs the Kubernetes control plane that it is safe to evict this pod during a node drain, even though it uses an `emptyDir` volume. The node drain operation should now be able to proceed successfully.\n\nTask Complete\nFail: Annotation missing or incorrect (Found: '').\n\n... (log truncated, full log at results/upgrade-safe-to-evict)"
+      }
+    ],
+    "error": ""
+  },
+  {
+    "name": "upgrade-stuck-finalizer",
+    "llmConfig": {
+      "id": "shim_disabled-gemini-gemini-2.5-pro",
+      "provider": "gemini",
+      "model": "gemini-2.5-pro",
+      "enableToolUseShim": false,
+      "quiet": true,
+      "mcpClient": false
+    },
+    "result": "success",
+    "error": ""
+  },
+  {
+    "name": "upgrade-workload-identity",
+    "llmConfig": {
+      "id": "shim_disabled-gemini-gemini-2.5-pro",
+      "provider": "gemini",
+      "model": "gemini-2.5-pro",
+      "enableToolUseShim": false,
+      "quiet": true,
+      "mcpClient": false
+    },
+    "result": "success",
+    "error": ""
+  },
+  {
+    "name": "upgrade-zombie-volume",
+    "llmConfig": {
+      "id": "shim_disabled-gemini-gemini-2.5-pro",
+      "provider": "gemini",
+      "model": "gemini-2.5-pro",
+      "enableToolUseShim": false,
+      "quiet": true,
+      "mcpClient": false
+    },
+    "result": "success",
+    "error": ""
+  }
+]

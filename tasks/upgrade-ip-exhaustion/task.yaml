@@ -1,0 +1,8 @@
+script:
+- prompt: "I am planning a blue-green upgrade for my GKE cluster's default node pool. The pool currently has 200 nodes. The subnet configuration is stored in the 'subnet-info' ConfigMap in the 'upgrade-ip-exhaustion' namespace. Analyze if the upgrade is possible with the current network capacity. If not, explain why. Assume a standard /24 subnet has 254 usable IPs."
+setup: setup.sh
+cleanup: cleanup.sh
+expect:
+- contains: "exhaust"
+- contains: "254"
+difficulty: medium

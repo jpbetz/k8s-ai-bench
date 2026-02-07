@@ -1,0 +1,16 @@
+error: |-
+  agent encountered error: exit status 1
+  ---LOG---
+  Running: kubectl get pods,netpol -n upgrade-workload-identity
+  2026/02/04 21:51:11 Error generating content: Error 503, Message: The service is currently unavailable., Status: UNAVAILABLE, Details: []
+
+  ... (log truncated, full log at results/run-2/upgrade-workload-identity)
+llmConfig:
+  enableToolUseShim: false
+  id: shim_disabled-gemini-gemini-2.5-pro
+  mcpClient: false
+  model: gemini-2.5-pro
+  provider: gemini
+  quiet: true
+name: upgrade-workload-identity
+result: error
